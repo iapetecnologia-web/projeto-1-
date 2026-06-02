@@ -1,1 +1,285 @@
+ <!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+<title>Cadastro de Alunos</title>
+
+<style>
+:root{
+    --primary:#2563eb;
+    --primary-hover:#1d4ed8;
+    --border:#e5e7eb;
+    --bg:#f8fafc;
+    --text:#111827;
+}
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial, Helvetica, sans-serif;
+}
+
+body{
+    background:var(--bg);
+    padding:30px;
+}
+
+.container{
+    max-width:700px;
+    margin:auto;
+    background:#fff;
+    padding:25px;
+    border-radius:14px;
+    box-shadow:0 4px 20px rgba(0,0,0,.08);
+}
+
+h1{
+    margin-bottom:20px;
+    color:var(--text);
+}
+
+.form{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+}
+
+input{
+    flex:1;
+    min-width:220px;
+    padding:12px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    font-size:16px;
+}
+
+button{
+    background:var(--primary);
+    color:white;
+    border:none;
+    padding:12px 18px;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:15px;
+}
+
+button:hover{
+    background:var(--primary-hover);
+}
+
+ul{
+    list-style:none;
+    border:1px solid var(--border);
+    border-radius:10px;
+    overflow:hidden;
+}
+
+li{
+    padding:12px 15px;
+}
+
+li:nth-child(odd){
+    background:#ffffff;
+}
+
+li:nth-child(even){
+    background:#f3f4f6;
+}
+
+.empty{
+    text-align:center;
+    color:#6b7280;
+    padding:20px;
+}
+
+.status{
+    margin-top:10px;
+    color:#16a34a;
+    font-size:14px;
+}
+
+@media(max-width:600px){
+    .form{
+        flex-direction:column;
+    }
+
+    button{
+        width:100%;
+    }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Cadastro de Alunos</h1>
+
+    <div class="form">
+        <input
+            type="text"
+            id="studentName"
+            placeholder="Digite o nome do aluno"
+        >
+        <button onclick="saveStudent()">
+            Salvar
+        </button>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <ul id="studentList">
+        <li class="empty">Carregando...</li>
+    </ul>
+</div>
+
+<script>
+
+/*
+==================================================
+CONFIGURAÇÃO
+Substitua pela URL do seu Web App do Apps Script
+==================================================
+*/
+const CONFIG = {
+    WEB_APP_URL:
+        "https://script.google.com/macros/s/SEU_DEPLOY_ID/exec"
+};
+
+/*
+==================================================
+JSONP
+==================================================
+*/
+function jsonp(url, callbackName) {
+
+    return new Promise((resolve, reject) => {
+
+        window[callbackName] = function(data) {
+            resolve(data);
+            script.remove();
+            delete window[callbackName];
+        };
+
+        const script = document.createElement("script");
+        script.src = `${url}&callback=${callbackName}`;
+
+        script.onerror = () => {
+            reject("Erro ao carregar JSONP");
+        };
+
+        document.body.appendChild(script);
+    });
+}
+
+/*
+==================================================
+CARREGAR ALUNOS
+==================================================
+*/
+async function loadStudents() {
+
+    const callback =
+        "cb_list_" + Date.now();
+
+    try {
+
+        const data = await jsonp(
+            `${CONFIG.WEB_APP_URL}?action=list`,
+            callback
+        );
+
+        const ul =
+            document.getElementById("studentList");
+
+        ul.innerHTML = "";
+
+        if (!data.students ||
+            data.students.length === 0) {
+
+            ul.innerHTML =
+                '<li class="empty">Nenhum aluno cadastrado</li>';
+
+            return;
+        }
+
+        data.students.forEach(student => {
+
+            const li =
+                document.createElement("li");
+
+            li.textContent = student.nome;
+
+            ul.appendChild(li);
+        });
+
+    } catch(err) {
+        console.error(err);
+    }
+}
+
+/*
+==================================================
+SALVAR
+==================================================
+*/
+async function saveStudent() {
+
+    const input =
+        document.getElementById("studentName");
+
+    const nome =
+        input.value.trim();
+
+    if (!nome) {
+        alert("Digite um nome.");
+        return;
+    }
+
+    const callback =
+        "cb_add_" + Date.now();
+
+    try {
+
+        const url =
+            `${CONFIG.WEB_APP_URL}?action=add&nome=${encodeURIComponent(nome)}`;
+
+        const result =
+            await jsonp(url, callback);
+
+        if (result.success) {
+
+            document.getElementById("status")
+                .textContent = "Aluno salvo com sucesso.";
+
+            input.value = "";
+
+            loadStudents();
+        }
+        else {
+            alert(result.message || "Erro ao salvar.");
+        }
+
+    } catch(err) {
+        console.error(err);
+        alert("Erro ao salvar.");
+    }
+}
+
+document
+    .getElementById("studentName")
+    .addEventListener("keypress", function(e){
+        if(e.key === "Enter"){
+            saveStudent();
+        }
+    });
+
+loadStudents();
+
+</script>
+
+</body>
+</html>
